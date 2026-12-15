@@ -1,0 +1,29 @@
+:root { font-family: Meiryo, "Yu Gothic", sans-serif; color: #202020; background: #fff; font-size: 13px; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 680px; margin: 0 auto; padding: 40px 24px; }
+header { border-bottom: 2px solid #202020; padding-bottom: 18px; }
+.eyebrow { font-size: 11px; letter-spacing: .18em; }
+h1 { font-size: 26px; margin: 12px 0; }
+h2 { font-size: 17px; margin: 0; }
+#browser, .note, footer { color: #555; line-height: 1.8; }
+.recorder { padding: 28px 0; border-bottom: 1px solid #bbb; text-align: center; }
+.timer { margin: 0 0 20px; }
+#remaining { display: block; font: 48px/1.2 ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.timer-label { display: block; margin-top: 6px; color: #666; font-size: 11px; }
+button { min-height: 48px; padding: 12px 24px; font: inherit; cursor: pointer; border: 1px solid #222; background: #fff; color: #222; border-radius: 0; touch-action: manipulation; }
+#record { min-width: 220px; background: #222; color: #fff; font-size: 16px; }
+#record[data-recording="true"] { background: #9c2020; border-color: #9c2020; }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, audio:focus-visible { outline: 3px solid #2868ad; outline-offset: 4px; }
+#status { min-height: 1.8em; line-height: 1.8; }
+.note { font-size: 12px; margin-bottom: 0; }
+.list-heading { display: flex; align-items: baseline; justify-content: space-between; padding: 24px 0 16px; }
+#count { color: #666; }
+#recordings { list-style: none; padding: 0; margin: 0; }
+#recordings li { border-top: 1px solid #ccc; padding: 16px 0; }
+.filename { overflow-wrap: anywhere; margin: 0 0 8px; }
+.metadata { color: #666; font-size: 12px; margin: 0; }
+audio { display: block; width: 100%; height: 42px; margin-top: 12px; }
+footer { border-top: 1px solid #bbb; margin-top: 32px; padding-top: 18px; font-size: 11px; }
+@media (max-width: 400px) { main { padding: 24px 16px; } h1 { font-size: 24px; } }

@@ -1,0 +1,14 @@
+{
+  "name": "audio-recorder",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-isolation=none tests/*.test.js",
+    "typecheck": "tsc -p jsconfig.json",
+    "lint": "eslint src tests/*.js"
+  },
+  "devDependencies": {
+    "eslint": "10.11.0",
+    "typescript": "6.0.3"
+  }
+}

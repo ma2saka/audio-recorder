@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>音声レコーダー</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/app.js"></script>
+</head>
+<body>
+  <main>
+    <header><p class="eyebrow">AUDIO RECORDER</p><h1>音声レコーダー</h1><p id="browser">ブラウザを確認中…</p></header>
+    <section aria-label="録音操作" class="recorder">
+      <p class="timer"><span id="remaining">3:00</span><span class="timer-label">残り時間</span></p>
+      <button id="record" type="button" disabled>録音する</button>
+      <p id="status" role="status" aria-live="polite">保存先を準備しています…</p>
+      <button id="retry" type="button" hidden>保存を再試行</button>
+      <p class="note">3分で自動停止・保存します。<br>バックグラウンド録音を試せますが、音声が途切れたり、<br>停止・保存がページに戻るまで遅れたりする場合があります。</p>
+    </section>
+    <section aria-labelledby="list-title">
+      <div class="list-heading"><h2 id="list-title">保存した録音</h2><span id="count">0件</span></div>
+      <p id="empty">まだ録音はありません。</p>
+      <ul id="recordings"></ul>
+    </section>
+    <footer>音声はこのブラウザ内に保存します。サーバーへ送信しません。<br>ブラウザのデータ消去や端末の空き容量不足で、保存した録音が消えることがあります。</footer>
+  </main>
+</body>
+</html>
