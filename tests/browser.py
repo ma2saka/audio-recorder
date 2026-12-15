@@ -12,6 +12,7 @@ from threading import Thread
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
+(ROOT / "artifacts").mkdir(exist_ok=True)
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -68,11 +69,31 @@ try:
         page.wait_for_timeout(1100)
         page.locator("#record").click()
         expect(page.locator("#retry")).to_be_visible()
+        expect(page.locator("#status")).to_contain_text("IndexedDB")
+        expect(page.locator("#status")).to_contain_text("QuotaExceededError")
+        expect(page.locator("#status")).to_contain_text("Full")
+        expect(page.locator("#opfs")).to_be_enabled()
         expect(page.locator("#record")).to_be_disabled()
         page.evaluate("IDBDatabase.prototype.transaction = window.originalTransaction")
         page.locator("#retry").click()
         expect(page.locator("#count")).to_have_text("3件")
         expect(page.locator("#retry")).to_be_hidden()
+
+        page.locator('label[for="opfs"]').click()
+        page.locator("#record").click()
+        expect(page.locator("#record")).to_have_text("停止して保存")
+        expect(page.locator("#idb")).to_be_disabled()
+        page.wait_for_timeout(1200)
+        page.locator("#record").click()
+        expect(page.locator("#count")).to_have_text("4件")
+        page.reload()
+        expect(page.locator("#opfs")).to_be_checked()
+        expect(page.locator(".metadata").first).to_contain_text("OPFS")
+        expect(page.locator(".metadata").last).to_contain_text("IndexedDB")
+        page.locator('label[for="idb"]').click()
+        expect(page.locator("#count")).to_have_text("4件")
+        page.locator("audio").first.evaluate("audio => audio.play()")
+        page.wait_for_function("document.querySelector('audio').currentTime > 0")
 
         for ua, supports, label in [
             ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) Version/18.4 Mobile Safari/604.1", True, "Mobile Safari"),

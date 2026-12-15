@@ -30,10 +30,10 @@ export function openDatabase() {
 export function saveRecording(db, recording) {
   return new Promise((resolve, reject) => {
     const transaction = db.transaction('recordings', 'readwrite');
-    transaction.objectStore('recordings').put(recording);
+    const request = transaction.objectStore('recordings').put(recording);
+    request.onerror = () => reject(request.error);
     transaction.oncomplete = () => resolve();
     transaction.onabort = () => reject(transaction.error ?? new Error('保存できませんでした。'));
-    transaction.onerror = () => reject(transaction.error);
   });
 }
 

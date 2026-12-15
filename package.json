@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test --test-isolation=none tests/*.test.js",
-    "typecheck": "tsc -p jsconfig.json",
+    "typecheck": "tsc -p jsconfig.json && tsc -p jsconfig.worker.json",
     "lint": "eslint src tests/*.js"
   },
   "devDependencies": {

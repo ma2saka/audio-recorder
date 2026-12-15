@@ -6,13 +6,21 @@
   <meta name="color-scheme" content="light">
   <title>音声レコーダー</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./src/app.js"></script>
+  <link rel="stylesheet" href="./style.css?v=opfs1">
+  <script type="module" src="./src/app.js?v=opfs1"></script>
 </head>
 <body>
   <main>
     <header><p class="eyebrow">AUDIO RECORDER</p><h1>音声レコーダー</h1><p id="browser">ブラウザを確認中…</p></header>
     <section aria-label="録音操作" class="recorder">
+      <fieldset id="destination" disabled>
+        <legend>新しい録音の保存先</legend>
+        <div class="toggle">
+          <input type="radio" name="store" id="idb" checked><label for="idb">IndexedDB</label>
+          <input type="radio" name="store" id="opfs"><label for="opfs">OPFS</label>
+        </div>
+      </fieldset>
+      <div class="note" id="availability" role="status"></div>
       <p class="timer"><span id="remaining">3:00</span><span class="timer-label">残り時間</span></p>
       <button id="record" type="button" disabled>録音する</button>
       <p id="status" role="status" aria-live="polite">保存先を準備しています…</p>
@@ -22,7 +30,7 @@
     <section aria-labelledby="list-title">
       <div class="list-heading"><h2 id="list-title">保存した録音</h2><span id="count">0件</span></div>
       <dl class="storage">
-        <dt>保存先</dt><dd>この端末のブラウザ内（IndexedDB）</dd>
+        <dt>保存場所</dt><dd>この端末のブラウザ内</dd>
         <dt>録音の合計</dt><dd id="total">未確認</dd>
         <dt>使用量 / 上限（目安）</dt><dd id="quota">未確認</dd>
       </dl>

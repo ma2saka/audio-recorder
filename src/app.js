@@ -1,7 +1,31 @@
 import { detectBrowser, selectMimeType, extensionFor } from './platform.js';
 import { openDatabase, saveRecording, listRecordings } from './storage.js';
 import { formatSize, quotaLabel } from './capacity.js';
+import { attachPlayback } from './playback.js';
 
+import { listFiles, openDirectory, runWriter } from './opfs.js';
+
+const destination = document.querySelector('#destination');
+const idb = document.querySelector('#idb');
+const opfs = document.querySelector('#opfs');
+const availability = document.querySelector('#availability');
+if (!(destination instanceof HTMLFieldSetElement) || !(idb instanceof HTMLInputElement) ||
+    !(opfs instanceof HTMLInputElement) || !availability) throw new Error('保存先を選択できません。');
+const picker = { destination, idb, opfs, availability };
+const preference = 'audio-recorder.destination';
+destination.onchange = () => {
+  try { localStorage.setItem(preference, picker.opfs.checked ? 'OPFS' : 'IndexedDB'); }
+  catch { picker.availability.textContent = '保存先の選択はこのページを閉じるまで有効です。'; }
+};
+
+/** @param {unknown} error */
+function detail(error) {
+  if (error instanceof Error) return error.name === 'Error' ? error.message : `${error.name} — ${error.message}`;
+  return String(error);
+}
+
+/** @type {FileSystemDirectoryHandle | undefined} */
+let directory;
 const MAX_DURATION_MS = 180_000;
 const AUDIO_BITS_PER_SECOND = 24_000;
 const button = document.querySelector('#record');
@@ -34,8 +58,8 @@ let recorder;
 let pending;
 /** @type {'idle' | 'starting' | 'recording' | 'saving' | 'unsaved'} */
 let state = 'idle';
-/** @type {string[]} */
-const objectUrls = [];
+/** @type {Array<() => void>} */
+const releasePlayers = [];
 let startedAt = 0;
 let elapsedMs = 0;
 let timeout = 0;
@@ -53,12 +77,22 @@ function clock(ms) {
 function setStatus(message) { ui.status.textContent = message; }
 
 async function renderList() {
-  if (!database) return;
-  const recordings = await listRecordings(database);
-  for (const url of objectUrls) URL.revokeObjectURL(url);
-  objectUrls.length = 0;
+  const [indexed, files] = await Promise.allSettled([
+    database ? listRecordings(database) : [],
+    directory ? listFiles(directory) : [],
+  ]);
+  const recordings = [
+    ...(indexed.status === 'fulfilled' ? indexed.value : []).map(item => ({ ...item, store: 'IndexedDB' })),
+    ...(files.status === 'fulfilled' ? files.value : []).map(item => ({ ...item, store: 'OPFS' })),
+  ].sort((a, b) => b.createdAt - a.createdAt);
+  const issues = [];
+  if (indexed.status === 'rejected') issues.push('IndexedDB · ' + detail(indexed.reason));
+  if (files.status === 'rejected') issues.push('OPFS · ' + detail(files.reason));
+  ui.empty.textContent = issues.length ? '一覧の一部を取得できません。' + issues.join(' / ') : 'まだ録音はありません。';
+  for (const release of releasePlayers) release();
+  releasePlayers.length = 0;
   ui.list.replaceChildren();
-  ui.empty.hidden = recordings.length > 0;
+  ui.empty.hidden = recordings.length > 0 && !issues.length;
   ui.count.textContent = `${recordings.length}件`;
   ui.total.textContent = formatSize(recordings.reduce((sum, item) => sum + item.blob.size, 0));
   void quotaLabel(() => navigator.storage.estimate()).then(label => {
@@ -71,31 +105,39 @@ async function renderList() {
     name.textContent = recording.name;
     const metadata = document.createElement('p');
     metadata.className = 'metadata';
-    metadata.textContent = `${new Date(recording.createdAt).toLocaleString('ja-JP')} · 経過 ${clock(recording.durationMs)} · ${formatSize(recording.blob.size)} · Opus`;
+    metadata.textContent = `${new Date(recording.createdAt).toLocaleString('ja-JP')} · 経過 ${clock(recording.durationMs)} · ${formatSize(recording.blob.size)} · Opus · ${recording.store}`;
     const audio = document.createElement('audio');
     audio.controls = true;
     audio.preload = 'none';
     audio.setAttribute('aria-label', recording.name);
-    const url = URL.createObjectURL(recording.blob);
-    objectUrls.push(url);
-    audio.src = url;
-    item.append(name, metadata, audio);
+    const message = document.createElement('div');
+    message.setAttribute('role', 'status');
+    releasePlayers.push(attachPlayback(audio, recording.blob, message));
+    item.append(name, metadata, audio, message);
     ui.list.append(item);
   }
 }
 
 async function persist() {
-  if (!pending || !database) return;
+  if (!pending) return;
+  const target = picker.opfs.checked ? 'OPFS' : 'IndexedDB';
+  picker.destination.disabled = true;
   state = 'saving';
   ui.retry.disabled = true;
   setStatus('保存しています…');
   try {
-    await saveRecording(database, pending);
-  } catch {
+    if (target === 'OPFS') await runWriter(pending);
+    else if (database) await saveRecording(database, pending);
+    else throw new Error('データベースに接続できません。');
+  } catch (error) {
+    picker.destination.disabled = false;
     state = 'unsaved';
     ui.retry.hidden = false;
     ui.retry.disabled = false;
-    setStatus('保存できませんでした。空き容量を確認し、このページを閉じずに再試行してください。');
+    ui.button.textContent = '未保存';
+    setStatus(`${target}への保存に失敗しました。
+${detail(error)}
+ページを閉じずに再試行してください。保存先も変更できます。`);
     return;
   }
   pending = undefined;
@@ -103,9 +145,10 @@ async function persist() {
   ui.retry.hidden = true;
   ui.button.disabled = false;
   ui.button.textContent = '録音する';
-  setStatus(`${stopReason}保存しました。`);
+  picker.destination.disabled = false;
+  setStatus(`${stopReason}${target}に保存しました。`);
   try { await renderList(); }
-  catch { setStatus('音声は保存しましたが、一覧を更新できませんでした。ページを開き直してください。'); }
+  catch (error) { setStatus('保存後の一覧更新に失敗しました。' + detail(error)); }
 }
 
 /** @param {string} [reason] */
@@ -125,6 +168,7 @@ function stop(reason = '') {
 }
 
 async function start() {
+  picker.destination.disabled = true;
   state = 'starting';
   hiddenDuringStart = false;
   ui.button.disabled = true;
@@ -157,6 +201,7 @@ async function start() {
       const actualMime = chunks[0]?.type || current.mimeType || mimeType;
       const blob = new Blob(chunks, { type: actualMime });
       if (!blob.size) {
+        picker.destination.disabled = false;
         state = 'idle';
         ui.button.disabled = false;
         ui.button.textContent = '録音する';
@@ -189,6 +234,7 @@ async function start() {
     }, 250);
   } catch (error) {
     if (stream) for (const track of stream.getTracks()) track.stop();
+    picker.destination.disabled = false;
     state = 'idle';
     ui.button.disabled = false;
     const name = error instanceof Error ? error.name : '';
@@ -217,8 +263,24 @@ window.addEventListener('beforeunload', event => {
 
 async function initialize() {
   try {
-    database = await openDatabase();
+    const [db, folder, writer] = await Promise.allSettled([openDatabase(), openDirectory(), runWriter()]);
+    const problems = [];
+    if (db.status === 'fulfilled') database = db.value;
+    else problems.push('IndexedDBを開けません。' + detail(db.reason));
+    if (folder.status === 'fulfilled') directory = folder.value;
+    else problems.push('OPFSを開けません。' + detail(folder.reason));
+    if (directory && writer.status === 'rejected') problems.push('OPFSに保存できません。' + detail(writer.reason));
+    picker.availability.textContent = problems.join(' / ');
+    picker.idb.disabled = !database;
+    picker.opfs.disabled = !directory || writer.status === 'rejected';
+    let preferFiles = false;
+    try { preferFiles = localStorage.getItem(preference) === 'OPFS'; }
+    catch { /* 保存先の設定が利用できない場合は初期値を使う。 */ }
+    if (!picker.opfs.disabled && (preferFiles || !database)) picker.opfs.checked = true;
+    else picker.idb.checked = true;
     await renderList();
+    if (!database && picker.opfs.disabled) throw new Error('利用できる保存先がありません。');
+    picker.destination.disabled = false;
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
       throw new Error('録音にはHTTPSでのアクセスが必要です（開発時はlocalhostも利用できます）。');
     }
