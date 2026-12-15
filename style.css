@@ -20,6 +20,11 @@ button:focus-visible, audio:focus-visible { outline: 3px solid #2868ad; outline-
 .note { font-size: 12px; margin-bottom: 0; }
 .list-heading { display: flex; align-items: baseline; justify-content: space-between; padding: 24px 0 16px; }
 #count { color: #666; }
+.storage { display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; margin: 0; padding: 14px 0; border-block: 1px solid #ccc; }
+.storage dt { color: #555; }
+.storage dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.storage + .note { margin-bottom: 18px; }
+@media (max-width: 360px) { .storage { font-size: 12px; } }
 #recordings { list-style: none; padding: 0; margin: 0; }
 #recordings li { border-top: 1px solid #ccc; padding: 16px 0; }
 .filename { overflow-wrap: anywhere; margin: 0 0 8px; }

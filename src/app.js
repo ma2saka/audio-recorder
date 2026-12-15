@@ -1,5 +1,6 @@
 import { detectBrowser, selectMimeType, extensionFor } from './platform.js';
 import { openDatabase, saveRecording, listRecordings } from './storage.js';
+import { formatSize, quotaLabel } from './capacity.js';
 
 const MAX_DURATION_MS = 180_000;
 const AUDIO_BITS_PER_SECOND = 24_000;
@@ -10,12 +11,17 @@ const remaining = document.querySelector('#remaining');
 const list = document.querySelector('#recordings');
 const empty = document.querySelector('#empty');
 const count = document.querySelector('#count');
+const total = document.querySelector('#total');
+const quota = document.querySelector('#quota');
+const host = document.querySelector('#host');
+if (!total || !quota || !host) throw new Error('保存先の表示欄がありません。');
+host.textContent = location.host;
 const browserLabel = document.querySelector('#browser');
 if (!(button instanceof HTMLButtonElement) || !(retry instanceof HTMLButtonElement) ||
     !status || !remaining || !list || !(empty instanceof HTMLElement) || !count || !browserLabel) {
   throw new Error('画面の要素がありません。');
 }
-const ui = { button, retry, status, remaining, list, empty, count, browserLabel };
+const ui = { button, retry, status, remaining, list, empty, count, browserLabel, total, quota };
 const browser = detectBrowser(navigator.userAgent, navigator.maxTouchPoints);
 const platformName = { android: 'Android', ios: 'iOS / iPadOS', other: 'PC / その他' };
 ui.browserLabel.textContent = `${browser.name} · ${platformName[browser.platform]}`;
@@ -54,6 +60,10 @@ async function renderList() {
   ui.list.replaceChildren();
   ui.empty.hidden = recordings.length > 0;
   ui.count.textContent = `${recordings.length}件`;
+  ui.total.textContent = formatSize(recordings.reduce((sum, item) => sum + item.blob.size, 0));
+  void quotaLabel(() => navigator.storage.estimate()).then(label => {
+    ui.quota.textContent = label;
+  });
   for (const recording of recordings) {
     const item = document.createElement('li');
     const name = document.createElement('p');
@@ -61,7 +71,7 @@ async function renderList() {
     name.textContent = recording.name;
     const metadata = document.createElement('p');
     metadata.className = 'metadata';
-    metadata.textContent = `${new Date(recording.createdAt).toLocaleString('ja-JP')} · 経過 ${clock(recording.durationMs)} · ${(recording.blob.size / 1024).toFixed(1)} KB · Opus`;
+    metadata.textContent = `${new Date(recording.createdAt).toLocaleString('ja-JP')} · 経過 ${clock(recording.durationMs)} · ${formatSize(recording.blob.size)} · Opus`;
     const audio = document.createElement('audio');
     audio.controls = true;
     audio.preload = 'none';
